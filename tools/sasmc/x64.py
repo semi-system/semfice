@@ -1,6 +1,6 @@
 """Backend x86-64 (mức v2). r11 và xmm5 dành riêng cho trình dịch."""
 from .common import Emitter
-from .ir import Imm, Ins, LabelDef, Mem, Reg, Sym
+from .ir import Imm, Ins, Mem, Reg, Sym
 
 WIN = dict(a0="rcx", a1="rdx", a2="r8", a3="r9")
 SYSV = dict(a0="rdi", a1="rsi", a2="rdx", a3="rcx")
@@ -78,11 +78,7 @@ class X64(Emitter):
             self.o(f".seh_stackalloc {size}" if t.win else f".cfi_adjust_cfa_offset {size}")
         if t.win:
             self.o(".seh_endprologue")
-        for b in f.body:
-            if isinstance(b, LabelDef):
-                self.raw(t.lab(f.name, b.name) + ":")
-            else:
-                getattr(self, "i_" + b.op)(b)
+        self.body(f)
         self.o(".seh_endproc" if t.win else ".cfi_endproc")
         if t.elf:
             self.o(f".size {name}, .-{name}")

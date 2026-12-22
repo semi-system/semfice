@@ -1,6 +1,9 @@
 /* Cổng quyết định sasm: kiểm tra ba bản cho cùng kết quả rồi đo thời gian. */
 #include "../harness/harness.h"
 #include "gate.h"
+#if defined(__x86_64__)
+#include <cpuid.h>
+#endif
 
 typedef uint64_t *(*map_fn)(const gate_map *, uint64_t);
 typedef int64_t (*find_fn)(const uint16_t *, uint64_t, const uint16_t *, uint64_t);
@@ -94,6 +97,12 @@ int main(void) {
 #define NOTICE "%s"
 #undef printf
 #define printf(f, ...) (printf)(f, NOTICE_, __VA_ARGS__)
+#if defined(__x86_64__)
+    _Alignas(4) char cpu[49] = "";
+    for (uint32_t i = 0; i < 3; i++) __cpuid(0x80000002 + i, ((uint32_t *)cpu)[4 * i], ((uint32_t *)cpu)[4 * i + 1],
+                                             ((uint32_t *)cpu)[4 * i + 2], ((uint32_t *)cpu)[4 * i + 3]);
+    printf(NOTICE "CPU: %s\n", cpu);
+#endif
     for (int i = 0; i < BIG; i++) g_keys[i] = rng_next() | 1;
     make_formula();
     test();

@@ -1,4 +1,5 @@
-"""Phần dùng chung của hai backend: target, symbol, section dữ liệu."""
+"""Phần dùng chung của hai backend: target, symbol, thân hàm, section dữ liệu."""
+from .ir import Ins, Label, LabelDef
 
 
 class Target:
@@ -30,6 +31,26 @@ class Emitter:
     def fresh(self):
         self.uniq += 1
         return self.t.lab(self.f.name, f"_{self.uniq}")
+
+    def body(self, f):
+        """Sinh thân hàm; căn 32 byte đầu các vòng lặp trong cùng.
+
+        Vòng ngắn vắt qua hai cache line chậm gấp đôi trên một số CPU."""
+        at = {b.name: i for i, b in enumerate(f.body) if isinstance(b, LabelDef)}
+        loops = {(at[a.name], i) for i, b in enumerate(f.body) if isinstance(b, Ins)
+                 for a in b.args if isinstance(a, Label) and at[a.name] < i}
+        inner = {s for s, e in loops
+                 if not any(isinstance(b, Ins) and b.op in ("call", "callf") for b in f.body[s:e])
+                 and not any(s < s2 and e2 <= e for s2, e2 in loops)}
+        if self.t.win and self.t.arch == "a64":         # clang cần độ dài hàm cố định để ghi .xdata
+            inner = set()
+        for i, b in enumerate(f.body):
+            if isinstance(b, LabelDef):
+                if i in inner:
+                    self.o(".p2align 5")
+                self.raw(self.t.lab(f.name, b.name) + ":")
+            else:
+                getattr(self, "i_" + b.op)(b)
 
     def visibility(self, name, pub, func):
         t, s = self.t, self.t.sym(name)

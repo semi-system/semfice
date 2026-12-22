@@ -1,6 +1,6 @@
 """Backend AArch64 (ARMv8.0). x11-x17 và v16+ dành riêng cho trình dịch."""
 from .common import Emitter
-from .ir import Imm, Ins, LabelDef, Mem, Reg, Sym
+from .ir import Imm, Ins, Mem, Reg, Sym
 
 MAP = dict(a0="x0", a1="x1", a2="x2", a3="x3", t0="x9", t1="x10",
            s0="x19", s1="x20", s2="x21", s3="x22", s4="x23", s5="x24",
@@ -77,11 +77,7 @@ class A64(Emitter):
                     self.o(f".seh_stackalloc {f.locals_size}")
         if t.win:
             self.o(".seh_endprologue")
-        for b in f.body:
-            if isinstance(b, LabelDef):
-                self.raw(t.lab(f.name, b.name) + ":")
-            else:
-                getattr(self, "i_" + b.op)(b)
+        self.body(f)
         self.o(".seh_endproc" if t.win else ".cfi_endproc")
         if t.elf:
             self.o(f".size {name}, .-{name}")
