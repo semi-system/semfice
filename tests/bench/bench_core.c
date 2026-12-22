@@ -50,7 +50,16 @@ static double ghz(void) {
     }
     return best;
 }
+/* Trên CI, tóm tắt L1 và L2 thành một annotation để đọc được mà không cần log. */
+static char g_note[1024];
+static void note(const char *kernel) {
+    if (getenv("GITHUB_ACTIONS")) printf("::notice::%s (byte/chu ky, so voi C)%s\n", kernel, g_note);
+    g_note[0] = 0;
+}
 static void row(const char *name, size_t bytes, int isa, double a, double c) {
+    size_t n = strlen(g_note);
+    if (bytes == 16 << 10 || bytes == 256 << 10)
+        snprintf(g_note + n, sizeof g_note - n, " | %s %s %.1f, %.2fx", name, isa_name[isa], (double)bytes / a / ghz(), c / a);
     printf("%-12s%-6s%10.2f%10.2f%9.2fx%10.1f\n", name, isa_name[isa], (double)bytes / a,
            (double)bytes / c, c / a, (double)bytes / a / ghz());
 }
@@ -73,6 +82,7 @@ int main(void) {
             double c = MEASURE(ref_sum[isa]((double *)g.base, sz[s].bytes / 8, out); sink = (int64_t)out[0]);
             row(sz[s].name, sz[s].bytes, isa, a, c);
         }
+    note("K02");
     memset(g.base, 'a', g.size);
     printf("u16_index, khong tim thay\n"); HEAD;
     for (size_t s = 0; s < sizeof sz / sizeof sz[0]; s++)
@@ -82,5 +92,6 @@ int main(void) {
             double c = MEASURE(sink = ref_idx[isa]((uint16_t *)g.base, sz[s].bytes / 2, 'x'));
             row(sz[s].name, sz[s].bytes, isa, a, c);
         }
+    note("K01");
     return 0;
 }

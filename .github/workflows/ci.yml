@@ -36,7 +36,9 @@ jobs:
         run: ./build.sh "$HOST_TARGET" test
       # Chỉ để tham khảo: máy CI dùng chung nên số đo nhiễu, không đặt ngưỡng.
       - name: Benchmark
-        run: ./build.sh "$HOST_TARGET" bench && ./build.sh "$HOST_TARGET" gate
+        run: ./build.sh "$HOST_TARGET" bench
+      - name: Gate sasm
+        run: ./build.sh "$HOST_TARGET" gate
   assemble:
     name: assemble 6 target
     runs-on: ubuntu-latest
