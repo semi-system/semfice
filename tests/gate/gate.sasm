@@ -1,0 +1,171 @@
+;; Bản sasm của ba routine trong cổng quyết định; thuật toán giống gate_ref.c.
+extern gate_class
+const SP = 1
+const DG = 2
+const ID = 4
+const CT = 8
+const QT = 16
+const RL = 32
+const DT = 64
+
+;; in: a0 = map {slots, mask}, a1 = key    out: ô chứa key hoặc ô trống
+pub leaf s_map_slot args=2
+    ld.64   a2, [a0 + 8]
+    ld.64   a3, [a0]
+    mul     t0, a1, 0x9E3779B97F4A7C15
+    shr     t0, t0, 32
+.loop:
+    and     t0, t0, a2
+    shl     t1, t0, 4
+    add     t1, t1, a3
+    ld.64   a0, [t1]
+    br.eq   a0, a1, .done
+    add     t0, t0, 1
+    br.ne   a0, 0, .loop
+.done:
+    ret     t1
+end
+
+;; in: a0 = hay, a1 = n, a2 = needle, a3 = k    out: vị trí hoặc -1
+pub func s_find args=4 saves=s0,s1,s2
+    br.eq   a3, 0, .zero
+    br.gtu  a3, a1, .none
+    mov     s0, a0                      ; s0 = vị trí đang xét
+    sub     a1, a1, a3
+    lea     s1, [a0 + a1*2]             ; s1 = vị trí cuối có thể khớp
+    ld.u16  t0, [a2]
+.scan:
+    ld.u16  t1, [s0]
+    br.eq   t1, t0, .verify
+.next:
+    add     s0, s0, 2
+    br.leu  s0, s1, .scan
+.none:
+    ret     -1
+.verify:
+    mov     a1, 1
+.cmp:
+    br.eq   a1, a3, .found
+    ld.u16  t1, [s0 + a1*2]
+    ld.u16  s2, [a2 + a1*2]
+    add     a1, a1, 1
+    br.eq   t1, s2, .cmp
+    jmp     .next
+.found:
+    sub     t0, s0, a0
+    shr     t0, t0, 1
+    ret     t0
+.zero:
+    ret     0
+end
+
+;; in: a0 = src, a1 = len, a2 = out    out: con trỏ sau token cuối
+pub func s_lex args=3 saves=s0,s1,s2
+    mov     s0, a0                      ; s0 = đọc tới đâu
+    lea     a1, [a0 + a1*2]             ; a1 = cuối
+    lea     s1, gate_class
+.loop:
+    br.geu  s0, a1, .done
+    mov     s2, s0                      ; s2 = đầu token
+    ld.u16  t0, [s0]
+    add     s0, s0, 2
+    br.geu  t0, 128, .name
+    ld.u8   t1, [s1 + t0]
+    and     a3, t1, SP
+    br.ne   a3, 0, .loop
+    and     a3, t1, ID
+    br.ne   a3, 0, .name
+    and     a3, t1, DG | DT
+    br.ne   a3, 0, .number
+    and     a3, t1, QT
+    br.ne   a3, 0, .string
+    and     a3, t1, RL
+    br.eq   a3, 0, .op
+    br.geu  s0, a1, .op
+    ld.u16  t1, [s0]
+    br.eq   t1, '=', .op2
+    br.ne   t0, '<', .op
+    br.ne   t1, '>', .op
+.op2:
+    add     s0, s0, 2
+.op:
+    mov     t0, 4
+.emit:
+    st.32   [a2], t0
+    sub     t1, s2, a0
+    shr     t1, t1, 1
+    st.32   [a2 + 4], t1
+    sub     t1, s0, s2
+    shr     t1, t1, 1
+    st.32   [a2 + 8], t1
+    add     a2, a2, 12
+    jmp     .loop
+.done:
+    ret     a2
+
+.name:
+    br.geu  s0, a1, .name_end
+    ld.u16  t0, [s0]
+    br.geu  t0, 128, .name_more
+    ld.u8   t1, [s1 + t0]
+    and     t1, t1, CT
+    br.eq   t1, 0, .name_end
+.name_more:
+    add     s0, s0, 2
+    jmp     .name
+.name_end:
+    mov     t0, 2
+    jmp     .emit
+
+.number:
+    br.geu  s0, a1, .number_end
+    ld.u16  t0, [s0]
+    br.geu  t0, 128, .number_end
+    ld.u8   t1, [s1 + t0]
+    and     t1, t1, DG | DT
+    br.eq   t1, 0, .exponent
+    add     s0, s0, 2
+    jmp     .number
+.exponent:
+    or      t0, t0, 32
+    br.ne   t0, 'e', .number_end
+    add     a3, s0, 2                   ; a3 = thử đọc phần mũ
+    br.geu  a3, a1, .number_end
+    ld.u16  t0, [a3]
+    br.eq   t0, '+', .sign
+    br.ne   t0, '-', .digit
+.sign:
+    add     a3, a3, 2
+    br.geu  a3, a1, .number_end
+    ld.u16  t0, [a3]
+.digit:
+    sub     t0, t0, '0'
+    br.geu  t0, 10, .number_end
+.digits:
+    add     a3, a3, 2
+    mov     s0, a3
+    br.geu  a3, a1, .number_end
+    ld.u16  t0, [a3]
+    sub     t0, t0, '0'
+    br.ltu  t0, 10, .digits
+.number_end:
+    mov     t0, 1
+    jmp     .emit
+
+.string:
+    br.geu  s0, a1, .bad
+    ld.u16  t0, [s0]
+    add     s0, s0, 2
+    br.ne   t0, '"', .string
+    br.geu  s0, a1, .string_end
+    ld.u16  t0, [s0]
+    br.ne   t0, '"', .string_end
+    add     s0, s0, 2
+    jmp     .string
+.string_end:
+    mov     t0, 3
+    jmp     .emit
+.bad:
+    mov     t0, 5
+    jmp     .emit
+end

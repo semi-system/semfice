@@ -68,7 +68,7 @@ end
 | `[pub] leaf tên args=N … end` | Hàm không gọi hàm khác, không có frame |
 | `[pub] func tên args=N saves=s0,s1 … end` | Có frame và unwind info; tự lưu, tự trả các `s*` đã khai |
 | `local tên, cỡ` | Biến trên stack, căn 16 byte, viết ở đầu `func`; tổng tối đa 3072 byte |
-| `const TÊN = biểu_thức` | Hằng lúc dịch: `+ - * // << >> & \| ^ ~` và ngoặc |
+| `const TÊN = biểu_thức` | Hằng lúc dịch: `+ - * // << >> & \| ^ ~`, ngoặc và ký tự `'x'` |
 | `include "file"` | Chỉ nhận file chứa `const` và `extern` |
 | `extern tên [args=N]` | Symbol định nghĩa ở file khác; có `args` thì số tham số khi gọi được kiểm tra |
 | `[pub] rodata tên … end`, `data` | Dữ liệu gồm `u8 u16 u32 u64 f64 ptr`, xếp liền nhau, không tự chèn padding |

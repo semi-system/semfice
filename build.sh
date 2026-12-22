@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Build và test Semfice.
-#   ./build.sh [target] [asm|test|bench]
+#   ./build.sh [target] [asm|test|bench|gate]
 # target: linux-x64 linux-arm64 win-x64 win-arm64 macos-x64 macos-arm64
 # Bỏ trống target thì lấy theo máy đang chạy; hành động mặc định là test.
 #
 # asm   chỉ assemble core, làm được cho cả 6 target từ bất kỳ máy nào
 # test  build và chạy test (chạy chéo qua QEMU hoặc WSL khi có thể)
 # bench build và chạy benchmark; chỉ có ý nghĩa trên máy thật
+# gate  so sasm với bản viết tay và C (docs/reports/m0-gate.md)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -82,7 +83,7 @@ OBJS=()
 for f in core/*/*_"$ISA".S; do assemble "$f"; done
 for f in core/*.sasm core/*/*.sasm "$GEN/api_table.sasm"; do sasm "$f"; done
 # Các file test sasm cũng được dịch thử cho cả 6 target
-if [ "$ACTION" != bench ]; then
+if [ "$ACTION" = asm ] || [ "$ACTION" = test ]; then
     CORE=("${OBJS[@]}")
     OBJS=()
     "$PY" tests/sasm/test_errors.py
@@ -167,5 +168,12 @@ case "$ACTION" in
     bench)
         link tests/bench/bench_core.c "$OUT/bench_core$EXE"
         "${RUN[@]+"${RUN[@]}"}" "$OUT/bench_core$EXE" ;;
+    gate)
+        sasm tests/gate/gate.sasm
+        assemble "tests/gate/gate_$ISA.S"
+        "${CC[@]}" "${CFLAGS[@]}" -c tests/gate/gate_ref.c -o "$OUT/gate_ref.o"
+        OBJS+=("$OUT/gate_ref.o")
+        link tests/gate/gate_main.c "$OUT/gate$EXE"
+        "${RUN[@]+"${RUN[@]}"}" "$OUT/gate$EXE" ;;
     *) echo "Hanh dong la: $ACTION" >&2; exit 2 ;;
 esac

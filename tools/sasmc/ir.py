@@ -227,6 +227,8 @@ class Parser:
                 return ev(n.body)
             if isinstance(n, ast.Constant) and type(n.value) is int:
                 return n.value
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and len(n.value) == 1:
+                return ord(n.value)                     # hằng ký tự 'x'
             if isinstance(n, ast.Name):
                 if n.id in self.consts:
                     return self.consts[n.id]
@@ -319,10 +321,10 @@ class Parser:
 
     @staticmethod
     def split(s):
-        out, cur, depth, q = [], "", 0, False
+        out, cur, depth, q = [], "", 0, None
         for ch in s:
-            if ch == '"':
-                q = not q
+            if ch in "\"'" and q in (None, ch):
+                q = None if q else ch
             if not q:
                 depth += (ch in "[(") - (ch in "])")
                 if ch == "," and depth == 0:
@@ -336,10 +338,10 @@ class Parser:
 
     @staticmethod
     def strip_comment(s):
-        q = False
+        q = None
         for i, ch in enumerate(s):
-            if ch == '"':
-                q = not q
+            if ch in "\"'" and q in (None, ch):
+                q = None if q else ch
             elif ch == ";" and not q:
                 return s[:i]
         return s

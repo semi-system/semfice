@@ -3,9 +3,16 @@
 extern sasm_helper
 const N = 4
 const SHIFT = N * 2 + (1 << 3)
+const CHARS = (';' << 16) + (',' << 8) + '"'  ; ba ký tự dễ nhầm với cú pháp
 
 pub leaf fx_const args=0
     ret SHIFT
+end
+
+pub leaf fx_chars args=0
+    mov t0, CHARS
+    sub t0, t0, ','
+    ret t0
 end
 
 pub leaf fx_index args=3

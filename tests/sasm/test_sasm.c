@@ -21,7 +21,7 @@ uint64_t sasm_helper(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
 }
 
 uint64_t fx_sel(uint64_t, uint64_t), fx_far(uint8_t *);
-uint64_t fx_const(void), fx_counter(void), fx_fib(uint64_t);
+uint64_t fx_const(void), fx_chars(void), fx_counter(void), fx_fib(uint64_t);
 int64_t fx_index(const uint16_t *, uint64_t, uint64_t);
 const uint8_t *fx_table(void);
 uint64_t fx_tail(uint64_t, uint64_t, uint64_t, uint64_t);
@@ -49,6 +49,7 @@ static THREAD worker(void *arg) {
 int main(void) {
     harness_init();
     CHECK(fx_const() == 16, "const");
+    CHECK(fx_chars() == 0x3B2C22 - 0x2C, "hang ky tu");
     CHECK(checked(FN(fx_index), PTR(u"abcdef"), 6, 'e').ret == 4, "fx_index");
     CHECK((int64_t)checked(FN(fx_index), PTR(u"abcdef"), 6, 'z').ret == -1, "fx_index khong thay");
     static const uint8_t want[] = { 1, 2, 0xFF, 0xFE, 0xFF, 0xF0, 0xDE, 0xBC, 0x9A, 0x78, 0x56, 0x34, 0x12,
