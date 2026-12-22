@@ -1,0 +1,10 @@
+module formula
+
+# Tổng có bù sai số: out[0] = tổng, out[1] = phần bù.
+# Giống từng bit trên mọi ISA. Tổng không hữu hạn thì out[1] = 0.
+fn sc_f64_sum2(data: const f64*, len: u64, out: f64*) -> void
+    since: 0.1
+
+# out[0] + out[1] của sc_f64_sum2.
+fn sc_f64_sum(data: const f64*, len: u64) -> f64
+    since: 0.1

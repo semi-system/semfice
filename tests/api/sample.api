@@ -1,0 +1,39 @@
+# Dùng mọi tính năng của gen_api; chỉ để kiểm thử.
+module sample
+
+opaque sc_sample_doc
+
+enum sc_sample_mode { # chế độ
+    SC_SAMPLE_OFF = 0
+    SC_SAMPLE_ON = 0x10
+}
+
+# Struct lồng nhau, khai sau nơi dùng.
+struct sc_sample_params {
+    u32 cb_size
+    sc_sample_mode mode
+    sc_sample_pos pos       # vị trí
+    const u16* text
+    u8 tag[3]
+    u8 pad
+    f32 scale
+    f64 origin[2]
+}
+
+struct sc_sample_pos {
+    u32 para
+    u32 offset
+}
+
+interface sc_ISample : sc_IObject {
+    fn name(out: const u16**) -> status
+}
+
+interface sc_ISample2 : sc_ISample {
+    # Hỏi lại.
+    fn count() -> u64
+}
+
+fn sc_sample_run(doc: sc_sample_doc*, p: const sc_sample_params*, mode: sc_sample_mode) -> status
+    errors: SC_E_NOMEM, SC_E_INVALID_ARG
+    since: 0.0

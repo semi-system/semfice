@@ -1,5 +1,5 @@
 #include "../harness/harness.h"
-#include "../../include/semcore.h"
+#include "semcore.h"
 
 int64_t ref_u16_index_base(const uint16_t *, uint64_t, uint16_t);
 void ref_f64_sum2_base(const double *, uint64_t, double[2]);

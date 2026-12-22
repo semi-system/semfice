@@ -88,7 +88,7 @@ class Unit:
     path: str
     funcs: list
     datas: list
-    externs: set
+    externs: dict                           # tên → số tham số, None nếu không khai
 
 
 @dataclass
@@ -207,7 +207,7 @@ class Parser:
         self.path, self.arch, self.os = path, arch, os_name
         self.allow_if, self.reader = allow_arch_if, reader
         self.consts = {}
-        self.unit = Unit(path, [], [], set())
+        self.unit = Unit(path, [], [], {})
         self.names = {}
         self.fn = self.data = None
         self.conds = []
@@ -398,11 +398,11 @@ class Parser:
             for k, v in sub.consts.items():
                 self.define(n, k)
                 self.consts[k] = v
-            self.unit.externs |= sub.unit.externs
+            self.unit.externs.update(sub.unit.externs)
             return
-        m = re.fullmatch(r"extern\s+(\w+)", s)
+        m = re.fullmatch(r"extern\s+(\w+)(?:\s+args=([0-4]))?", s)
         if m:
-            self.unit.externs.add(m.group(1))
+            self.unit.externs[m.group(1)] = int(m.group(2)) if m.group(2) else None
             return
         m = re.fullmatch(r'(pub\s+)?str_literal\s+(\w+)\s*,\s*"(.*)"', s)
         if m:

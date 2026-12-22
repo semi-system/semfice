@@ -1,6 +1,6 @@
 /* Benchmark kernel so với C -O3 cùng mức ISA. Chỉ có ý nghĩa trên máy thật. */
 #include "../harness/harness.h"
-#include "../../include/semcore.h"
+#include "semcore.h"
 
 typedef int64_t (*idx_fn)(const uint16_t *, uint64_t, uint16_t);
 typedef void (*sum_fn)(const double *, uint64_t, double[2]);

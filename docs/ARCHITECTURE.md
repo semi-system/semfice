@@ -43,15 +43,11 @@ Semfice/
 │  ├─ rt.api, io.api, i18n.api, model.api, gfx.api, ui.api,
 │  └─ text.api, formula.api, odf.api, doc.api
 ├─ include/
-│  ├─ asm/                 # viết tay
-│  │  ├─ kernel_x64.inc.S  #   macro kernel x86-64 (KFUNC/ENDFUNC)
-│  │  ├─ kernel_a64.inc.S  #   macro kernel AArch64
-│  │  ├─ assert.sinc       #   ASSERT, TRACE (chỉ bản debug)
-│  │  └─ obj.sinc          #   header đối tượng, vtable, query
-│  └─ gen/                 # SINH TỰ ĐỘNG — không sửa tay
-│     ├─ semcore.h         #   header C (test, app viết C nếu có)
-│     ├─ semcore.sinc      #   offset, hằng cho sasm (và .inc.S cho kernel)
-│     └─ semcore.{def,map,exp}  # export cho 3 OS
+│  └─ asm/                 # viết tay; semcore.h và các file sinh nằm ở build/<target>/gen
+│     ├─ kernel_x64.inc.S  #   macro kernel x86-64 (KFUNC/ENDFUNC)
+│     ├─ kernel_a64.inc.S  #   macro kernel AArch64
+│     ├─ assert.sinc       #   ASSERT, TRACE (chỉ bản debug)
+│     └─ obj.sinc          #   header đối tượng, vtable, query
 ├─ core/
 │  ├─ pal/{win,linux,macos}/   rt/   io/   i18n/   model/
 │  ├─ gfx/   ui/{win32,wayland,x11,appkit}/
@@ -67,7 +63,7 @@ Semfice/
 ├─ tools/
 │  ├─ sasmc/               # trình dịch sasm → .S (Python)
 │  ├─ gen_api.py   gen_unicode.py   gen_locale.py   check_deps.py
-│  ├─ check_unwind.py      lo_oracle.py (gọi soffice --headless)
+│  ├─ lo_oracle.py (gọi soffice --headless)
 │  └─ layers.toml
 ├─ tests/
 │  ├─ harness/             # mini test framework C

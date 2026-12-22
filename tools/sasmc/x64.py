@@ -91,14 +91,18 @@ class X64(Emitter):
         cfi = not self.t.win
         if cfi and (self.size or self.push):
             self.o(".cfi_remember_state")
+        # Dùng độ lệch tuyệt đối: clang 14 không khôi phục độ lệch sau .cfi_restore_state
+        # nên .cfi_adjust_cfa_offset sai từ điểm ret thứ hai.
+        cfa = 8 + 8 * len(self.push)
         if self.size:
             self.o(f"add rsp, {self.size}")
             if cfi:
-                self.o(f".cfi_adjust_cfa_offset -{self.size}")
+                self.o(f".cfi_def_cfa_offset {cfa}")
         for r in reversed(self.push):
             self.o(f"pop {r}")
             if cfi:
-                self.o(".cfi_adjust_cfa_offset -8")
+                cfa -= 8
+                self.o(f".cfi_def_cfa_offset {cfa}")
                 self.o(f".cfi_restore {r}")
 
     def left(self):

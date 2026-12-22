@@ -1,0 +1,5 @@
+module rt
+
+# Vị trí đầu tiên của unit trong data[0..len), hoặc -1.
+fn sc_u16_index(data: const u16*, len: u64, unit: u16) -> i64
+    since: 0.1

@@ -55,13 +55,15 @@ if [ "$TARGET" != "$HOST" ] && [ "$ACTION" != asm ]; then
 fi
 
 case "$TARGET" in win-*) ;; *) LIBS=(-pthread) ;; esac
-mkdir -p "$OUT"
+GEN=$OUT/gen
+mkdir -p "$GEN"
 case "$TARGET" in *-x64) ISA=x64 ;; *) ISA=a64 ;; esac
-CFLAGS=(-O3 -std=gnu11 -Wall -Wextra -ffp-contract=off)
+CFLAGS=(-O3 -std=gnu11 -Wall -Wextra -ffp-contract=off -fasynchronous-unwind-tables "-I$GEN" "-I$OUT")
 # Core luôn do clang assemble. Kernel tự chọn ISA lúc chạy nên bật mọi lệnh ở đây.
-ASFLAGS=(-Iinclude/asm -Werror)
-# Python chỉ dùng lúc build (sasmc)
+ASFLAGS=(-Iinclude/asm "-I$GEN" -Werror)
+# Python chỉ dùng lúc build (sasmc, gen_api)
 PY=${PYTHON:-$(command -v python3 || command -v python || true)}
+[ -n "$PY" ] || { echo "Can Python 3 de build" >&2; exit 2; }
 export PYTHONPATH=tools PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
 
 assemble() { # thêm object của nguồn $1 vào OBJS; lỗi thì dừng cả script
@@ -70,21 +72,21 @@ assemble() { # thêm object của nguồn $1 vào OBJS; lỗi thì dừng cả s
     OBJS+=("$o")
 }
 sasm() { # dịch $1 (.sasm) rồi assemble
-    [ -n "$PY" ] || { echo "Can Python 3 de dich .sasm" >&2; exit 2; }
     local s; s=$OUT/$(basename "$1" .sasm).gen.S
-    "$PY" -m sasmc --target "$TARGET" -I include/asm "$1" -o "$s"
+    "$PY" -m sasmc --target "$TARGET" -I include/asm -I "$GEN" "$1" -o "$s"
     assemble "$s"
 }
 shopt -s nullglob
+"$PY" tools/gen_api.py -o "$GEN" api/*.api
 OBJS=()
 for f in core/*/*_"$ISA".S; do assemble "$f"; done
-for f in core/*/*.sasm; do sasm "$f"; done
+for f in core/*.sasm core/*/*.sasm "$GEN/api_table.sasm"; do sasm "$f"; done
 # Các file test sasm cũng được dịch thử cho cả 6 target
 if [ "$ACTION" != bench ]; then
     CORE=("${OBJS[@]}")
     OBJS=()
-    [ -n "$PY" ] || { echo "Can Python 3" >&2; exit 2; }
     "$PY" tests/sasm/test_errors.py
+    "$PY" tests/api/test_gen_api.py
     "$PY" tests/sasm/gen.py "$OUT" "${SASM_PROGRAMS:-400}" "${SASM_SEED:-1}"
     sasm "$OUT/random.sasm"
     sasm tests/sasm/fixed.sasm
@@ -92,6 +94,22 @@ if [ "$ACTION" != bench ]; then
     OBJS=("${CORE[@]}")
 fi
 if [ "$ACTION" = asm ]; then echo "$TARGET: ${#OBJS[@]} object asm"; exit 0; fi
+
+# Thư viện động chỉ gồm object của core, không cần CRT
+MAJOR=$(sed -n 's/^#define SC_VERSION_MAJOR //p' "$GEN/semcore.h")
+case "$TARGET" in
+    linux-*) LIB=$OUT/libsemcore.so.$MAJOR
+        "${CC[@]}" -shared -nostdlib "${OBJS[@]}" -o "$LIB" -Wl,-soname,"${LIB##*/}" -Wl,-Bsymbolic \
+            -Wl,-z,relro,-z,now,-z,defs,--version-script="$GEN/semcore.map" ;;
+    macos-*) LIB=$OUT/libsemcore.$MAJOR.dylib
+        "${CC[@]}" -dynamiclib "${OBJS[@]}" -o "$LIB" -install_name "@rpath/${LIB##*/}" \
+            -Wl,-exported_symbols_list,"$GEN/semcore.exp" ;;
+    win-*) LIB=$OUT/semcore.dll
+        case "$TRIPLE" in
+            *-gnu) "${CC[@]}" -shared -nostdlib "${OBJS[@]}" "$GEN/semcore.def" -o "$LIB" -Wl,--entry=0 ;;
+            *) "${CC[@]}" -shared -nostdlib "${OBJS[@]}" -o "$LIB" -Wl,-DEF:"$GEN/semcore.def",-NOENTRY ;;
+        esac ;;
+esac
 
 assemble "tests/harness/call_checked_$ISA.S"
 ref() { "${CC[@]}" "${CFLAGS[@]}" "$2" -DSUFFIX="$1" -c tests/harness/ref.c -o "$OUT/ref_$1.o"; OBJS+=("$OUT/ref_$1.o"); }
@@ -102,7 +120,7 @@ if [ "$ISA" = x64 ]; then
 else
     ref base -march=armv8-a
 fi
-link() { "${CC[@]}" "${CFLAGS[@]}" -I"$OUT" "$1" tests/harness/harness.c "${OBJS[@]}" -o "$2" "${LIBS[@]+"${LIBS[@]}"}"; }
+link() { "${CC[@]}" "${CFLAGS[@]}" "$1" tests/harness/harness.c "${OBJS[@]}" -o "$2" "${LIBS[@]+"${LIBS[@]}"}"; }
 
 case "$ACTION" in
     test)
@@ -130,9 +148,21 @@ case "$ACTION" in
         else
             "${RUN[@]+"${RUN[@]}"}" "$T"
         fi
+        # Bố cục struct do gen_api tính phải khớp trình biên dịch C
+        "$PY" tools/gen_api.py -o "$OUT/gen_sample" api/*.api tests/api/sample.api
+        for d in "$GEN" "$OUT/gen_sample"; do
+            "${CC[@]}" -std=c11 -pedantic -Wall -Wextra -Werror -c "$d/abi_asserts.c" -o "$OUT/abi_asserts.o"
+        done
+        T=$OUT/test_lib$EXE
+        case "$TARGET" in linux-*) LIBS+=(-ldl) ;; esac
+        "${CC[@]}" "${CFLAGS[@]}" tests/unit/test_lib.c -o "$T" "${LIBS[@]+"${LIBS[@]}"}"
+        "${RUN[@]+"${RUN[@]}"}" "$T" "$LIB"
         T=$OUT/test_sasm$EXE
         OBJS+=("${SASM_OBJS[@]}")
         link tests/sasm/test_sasm.c "$T"
+        "${RUN[@]+"${RUN[@]}"}" "$T"
+        T=$OUT/test_unwind$EXE
+        link tests/unit/test_unwind.c "$T"
         "${RUN[@]+"${RUN[@]}"}" "$T" ;;
     bench)
         link tests/bench/bench_core.c "$OUT/bench_core$EXE"

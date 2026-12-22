@@ -74,8 +74,8 @@ Bảng dưới là đích đến; hiện mới có `test` và `assemble`.
 | Job | Nội dung |
 |---|---|
 | `build` | `build.sh` cho mọi target × Debug, Release |
-| `gen-check` | chạy lại `gen_api.py`, `gen_unicode.py`… → `git diff --exit-code` (file sinh phải được commit đồng bộ) |
-| `lint` | `check_deps.py`, `check_unwind.py` |
+| `gen-check` | chạy lại `gen_unicode.py`, `gen_locale.py`… → `git diff --exit-code`. Đầu ra của `gen_api.py` không commit nên không cần |
+| `lint` | `check_deps.py` |
 | `test` | unit + ABI + golden (Debug với debug allocator) |
 | `abi-check` | so với tag release gần nhất |
 | `fuzz-short` | mỗi target 10 phút |

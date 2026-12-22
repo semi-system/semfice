@@ -1,0 +1,40 @@
+# Phiên bản, mã lỗi, interface gốc và điểm vào của core.
+module core
+version 0.1
+
+# Mức ISA của x86-64. ARM64 hiện chỉ có BASE (NEON).
+enum sc_isa {
+    SC_ISA_BASE = 0
+    SC_ISA_V3 = 1       # AVX2, BMI, FMA
+    SC_ISA_V4 = 2       # AVX-512 F/BW/CD/DQ/VL
+}
+
+# 0 là thành công, dương là thành công kèm thông tin, âm là lỗi.
+enum status {
+    SC_OK = 0
+    SC_FALSE = 1
+    SC_E_NOMEM = -100
+    SC_E_INVALID_ARG = -101
+    SC_E_NOT_IMPL = -102
+    SC_E_VERSION = -103     # core không tương thích với phiên bản ứng dụng cần
+}
+
+# Interface gốc; mọi interface khác kế thừa nó.
+interface sc_IObject {
+    # Lấy interface khác của cùng đối tượng; thành công thì tăng refcount.
+    fn query(iid: u64, out: void**) -> status
+    fn acquire() -> u32
+    # Trả refcount còn lại; về 0 thì đối tượng bị huỷ.
+    fn release() -> u32
+}
+
+# Chọn hiện thực hợp với CPU và trả bảng hàm. Cần cùng major, minor không lớn hơn
+# của core. Gọi lại được; bảng sống tới khi thư viện bị gỡ.
+fn sc_core_open(major: u32, minor: u32, out: const sc_api**) -> status
+    errors: SC_E_INVALID_ARG, SC_E_VERSION
+    since: 0.1
+
+# Ép dùng mức ISA cao nhất mà CPU hỗ trợ nhưng không vượt max_level; trả mức đã chọn.
+# Chỉ để kiểm thử và đo; gọi khi chưa có luồng khác dùng core.
+fn sc_isa_select(max_level: u32) -> u32
+    since: 0.1

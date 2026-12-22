@@ -38,6 +38,9 @@ CASES = {
     "tối đa 4": "extern g\nfunc f\n call _, g, 1, 2, 3, 4, 5 ;!\n ret\nend",
     "không vừa u8": "rodata d\n u8 256 ;!\nend",
     "không biết tên": "leaf f\n mov a0, X + 1 ;!\n ret\nend",
+    "cần 2 tham số": "leaf g args=2\n ret a1\nend\nfunc f\n call _, g, 1 ;!\n ret\nend",
+    "cần 1 tham số": "extern g args=1\nleaf f\n tail g ;!\nend",
+    "extern ghi 2": "extern f args=2\nleaf f args=1 ;!\n ret\nend",
     "nhiều thanh ghi": "leaf f args=3\n ld.64 a0, [a0 + a1 + a2] ;!\n ret\nend",
 }
 

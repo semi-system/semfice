@@ -1,0 +1,22 @@
+;; Điểm vào của thư viện.
+include "semcore.sinc"
+extern _core_api_table
+
+;; Trả bảng hàm nếu core tương thích với phiên bản ứng dụng cần.
+;; in:  a0 = major (u32), a1 = minor (u32), a2 = out
+;; out: SC_OK; SC_E_VERSION (*out = NULL); SC_E_INVALID_ARG khi out là NULL
+pub func sc_core_open args=3 saves=s0
+    br.eq       a2, 0, .invalid
+    br.ne.32    a0, SC_VERSION_MAJOR, .version
+    br.gtu.32   a1, SC_VERSION_MINOR, .version
+    mov         s0, a2
+    call        _, sc_isa_select, SC_ISA_V4
+    lea         t0, _core_api_table
+    st.64       [s0], t0
+    ret         SC_OK
+.version:
+    st.64       [a2], 0
+    ret         SC_E_VERSION
+.invalid:
+    ret         SC_E_INVALID_ARG
+end

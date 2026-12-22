@@ -146,3 +146,17 @@ pub leaf fx_far args=1
     ld.u16 t1, [a0 + 4099]
     ret t1
 end
+
+;; gọi callback a0(a1) với frame lớn nhất: đủ saves và local
+pub func fx_walk args=2 saves=s0,s1,s2,s3,s4,s5
+    local big, 3000
+    mov s0, a0
+    mov s1, 1
+    mov s2, 2
+    mov s3, 3
+    mov s4, 4
+    mov s5, 5
+    st.64 [big + 2992], s5
+    call t0, s0, a1
+    ret t0
+end

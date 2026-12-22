@@ -70,7 +70,7 @@ end
 | `local tên, cỡ` | Biến trên stack, căn 16 byte, viết ở đầu `func`; tổng tối đa 3072 byte |
 | `const TÊN = biểu_thức` | Hằng lúc dịch: `+ - * // << >> & \| ^ ~` và ngoặc |
 | `include "file"` | Chỉ nhận file chứa `const` và `extern` |
-| `extern tên` | Symbol định nghĩa ở file khác |
+| `extern tên [args=N]` | Symbol định nghĩa ở file khác; có `args` thì số tham số khi gọi được kiểm tra |
 | `[pub] rodata tên … end`, `data` | Dữ liệu gồm `u8 u16 u32 u64 f64 ptr`, xếp liền nhau, không tự chèn padding |
 | `[pub] bss tên, cỡ` | Vùng nhớ ban đầu bằng 0 |
 | `[pub] str_literal tên, "chữ"` | `sc_str` tĩnh (UTF-16) |
@@ -106,7 +106,7 @@ Hậu tố `.32` làm phép tính 32 bit và xoá nửa cao của đích. Toán 
 
 ### 2.6 Kiểm tra của công cụ
 
-`sasmc` báo lỗi kèm số dòng khi: đọc thanh ghi chưa gán, dùng `a*`/`t*`/`v*` sau `call` mà chưa gán lại, ghi `s*` không khai trong `saves`, `leaf` gọi hàm, có đường ra không qua `ret`, hoặc truy cập ngoài biến `local` với offset hằng.
+`sasmc` báo lỗi kèm số dòng khi: đọc thanh ghi chưa gán, dùng `a*`/`t*`/`v*` sau `call` mà chưa gán lại, ghi `s*` không khai trong `saves`, `leaf` gọi hàm, có đường ra không qua `ret`, gọi hàm sai số tham số, hoặc truy cập ngoài biến `local` với offset hằng.
 
 Cách test: `tests/sasm/gen.py` sinh chương trình ngẫu nhiên, `interp.py` (trình thông dịch độc lập) tính kết quả đúng, rồi mã máy của từng target phải cho cùng kết quả. `mutate.py` làm hỏng `sasmc` từng chỗ để kiểm tra bộ test có phát hiện không.
 
@@ -120,7 +120,7 @@ Chưa có: tự chèn landing pad (`endbr64`, `bti c`), thông tin dòng cho deb
 | Linux | DWARF `.eh_frame` | `.cfi_*` |
 | macOS | Compact unwind, DWARF dự phòng | `.cfi_*` |
 
-Mọi hàm không phải leaf phải có unwind info. `tools/check_unwind.py` dùng `llvm-readobj` để kiểm tra trên từng target. Kernel viết tay dùng macro `KFUNC/FRAME/ENDFUNC` cho cùng mục đích. Giữ frame pointer trong mọi hàm không phải leaf trên arm64, theo yêu cầu của Apple.
+Mọi hàm không phải leaf phải có unwind info. `tests/unit/test_unwind.c` kiểm tra bằng cách chạy thật: hàm asm gọi callback C và callback đi ngược stack (mọi target); trên Linux và Windows x64 còn chạy từng lệnh máy và đi stack ở mỗi lệnh, kể cả giữa prologue và epilogue. Kernel viết tay dùng macro `KFUNC/FRAME/ENDFUNC` cho cùng mục đích. Giữ frame pointer trong mọi hàm không phải leaf trên arm64, theo yêu cầu của Apple.
 
 ## 4. Đặt tên
 
@@ -141,7 +141,9 @@ Dấu `_` đầu symbol của Mach-O do công cụ tự thêm.
 Nguồn sự thật duy nhất là `api/*.api`:
 
 ```
-module text 1.0
+module text
+
+opaque sc_text_doc
 
 struct sc_text_pos {
     u32 para
@@ -149,21 +151,24 @@ struct sc_text_pos {
 }
 
 # Chèn chuỗi vào đoạn. @borrows str
-fn sc_text_insert(doc: sc_text_doc*, pos: sc_text_pos*, str: sc_str*) -> status
+fn sc_text_insert(doc: sc_text_doc*, pos: const sc_text_pos*, str: sc_str*) -> status
     errors: SC_E_INVALID_ARG, SC_E_NOMEM
     since: 1.0
 ```
 
-`tools/gen_api.py` sinh:
+Ngoài `fn`, `struct`, `opaque` còn có `enum tên { … }`, `interface sc_IX : sc_IObject { fn … }` và mảng trong struct (`u8 tag[4]`). Kiểu gốc: `u8–u64 i8–i64 f32 f64 status`. `version` khai một lần, trong `api/core.api`. File mẫu dùng mọi tính năng: `tests/api/sample.api`.
+
+`tools/gen_api.py` chạy đầu mỗi lần build và ghi vào `build/<target>/gen`. File sinh ra không commit nên không thể lệch với đặc tả.
 
 | Đầu ra | Dùng cho |
 |---|---|
-| `semcore.h` | Test, fuzz, ứng dụng viết bằng ngôn ngữ khác |
-| `semcore.sinc`, `semcore.inc.S` | Offset, hằng, slot vtable cho `sasm` và kernel |
+| `semcore.h` | Test, fuzz, ứng dụng viết bằng ngôn ngữ khác; kèm chú thích từ đặc tả |
+| `semcore.sinc`, `semcore.inc.S` | Hằng cho `sasm` và kernel: enum, offset `sc_text_pos__offset`, cỡ `sc_text_pos__sizeof`, slot `sc_IObject__release`, `SC_IID_*` |
 | `semcore.def`, `semcore.map`, `semcore.exp` | Export cho Windows, Linux, macOS |
 | `abi_asserts.c` | Bắt lệch layout giữa C và asm |
-| `api_table.sinc` | Bảng hàm theo thứ tự ổn định |
-| `docs/api/*.md` | Tài liệu tham chiếu |
+| `api_table.sasm` | Bảng hàm, xếp theo `since` nên hàm mới luôn ở cuối |
+
+Công cụ báo lỗi kèm số dòng khi: struct thiếu padding tường minh, hàm quá 4 tham số (phương thức: 3, chưa kể self), truyền struct hoặc số thực theo giá trị, thiếu `since`, hoặc dùng kiểu hay mã lỗi chưa khai. `semcore.sinc` còn ghi số tham số của từng hàm, nhờ đó `sasmc` bắt được lời gọi sai số tham số.
 
 Struct có layout giống nhau trên cả 6 target: con trỏ 8 byte, little-endian, padding khai tường minh.
 

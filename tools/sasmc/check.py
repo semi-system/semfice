@@ -5,8 +5,12 @@ ALWAYS_LEAVES = ("jmp", "ret", "fret", "tail")
 
 
 def check(unit):
-    names = {f.name for f in unit.funcs} | {d.name for d in unit.datas} | unit.externs
-    funcs = {f.name for f in unit.funcs}
+    names = {f.name for f in unit.funcs} | {d.name for d in unit.datas} | set(unit.externs)
+    funcs = dict(unit.externs)
+    for f in unit.funcs:
+        if funcs.get(f.name) not in (None, f.nargs):
+            raise SasmError(f.line, f"{f.name} khai {f.nargs} tham số, extern ghi {funcs[f.name]}")
+        funcs[f.name] = f.nargs
     for d in unit.datas:
         for kind, v in d.items:
             if kind == "ptr" and v not in names:
@@ -32,6 +36,11 @@ def check_func(f, names, funcs):
                     used.add(a.name)
                 if isinstance(a, Sym) and a.name not in names:
                     raise SasmError(b.line, f"không biết symbol {a.name}; thiếu 'extern {a.name}'?")
+            if b.op in ("call", "callf", "tail"):
+                target, *given = b.args[b.op != "tail":]
+                want = funcs.get(target.name) if isinstance(target, Sym) else None
+                if want is not None and len(given) != want:
+                    raise SasmError(b.line, f"{target.name} cần {want} tham số, đang truyền {len(given)}")
             rd, wr, is_call = accesses(b)
             written |= wr
             if is_call and f.leaf:
