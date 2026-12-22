@@ -1,0 +1,49 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  test:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-latest, min_isa: 1 }
+          - { target: win-x64, runner: windows-latest, min_isa: 1 }
+          - { target: macos-x64, runner: macos-15-intel, min_isa: 0 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, min_isa: 0 }
+          - { target: win-arm64, runner: windows-11-arm, min_isa: 0 }
+    env:
+      HOST_TARGET: ${{ matrix.target }}
+      MIN_ISA: ${{ matrix.min_isa }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: clang --version
+      - name: Test
+        run: ./build.sh "$HOST_TARGET" test
+      # Chỉ để tham khảo: máy CI dùng chung nên số đo nhiễu, không đặt ngưỡng.
+      - name: Benchmark
+        run: ./build.sh "$HOST_TARGET" bench
+  assemble:
+    name: assemble 6 target
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          for t in linux-x64 linux-arm64 win-x64 win-arm64 macos-x64 macos-arm64; do
+            ./build.sh "$t" asm
+          done
