@@ -16,9 +16,9 @@ Chỉ hai milestone đầu được chia tới từng gói việc. Các mileston
 | W0.6 ✅ | `sasmc`: sinh code x64 cho Win64 và SysV | `tools/sasmc/x64.py` | W0.2, W0.5 | 0.8 | Bộ test lệnh qua trên Windows và Linux |
 | W0.7 ✅ | `sasmc`: sinh code ARM64 cho Windows, Linux, macOS | `tools/sasmc/a64.py` | W0.2, W0.5 | 0.8 | Bộ test lệnh qua dưới QEMU; ba biến thể assemble được |
 | W0.8 ✅ | Test từng lệnh với giá trị biên, so chéo kiến trúc | `tests/sasm/` | W0.6, W0.7 | 0.5 | Kết quả x64 và ARM64 giống nhau trên toàn bộ ma trận |
-| W0.9 | `gen_api.py` và spec đầu tiên | `tools/gen_api.py`, `api/core.api` | W0.1 | 0.5 | Sinh đủ đầu ra ở ABI.md §5; `abi_asserts.c` qua |
-| W0.10 | Thư viện `semcore` đầu tiên: `sc_core_open`, export, unwind | `core/core_init.sasm` | W0.4, W0.6, W0.7, W0.9 | 0.4 | Test nạp thư viện động và gọi qua bảng hàm; debugger đi được stack qua hàm asm |
-| W0.11 🔶 | CI | `.github/workflows/` | W0.10 | 0.2 | Năm target chạy test thật, `macos-arm64` assemble được. Còn thiếu: test nạp thư viện động (W0.10) |
+| W0.9 ✅ | `gen_api.py` và spec đầu tiên | `tools/gen_api.py`, `api/core.api` | W0.1 | 0.5 | Sinh đủ đầu ra ở ABI.md §5; `abi_asserts.c` qua |
+| W0.10 ✅ | Thư viện `semcore` đầu tiên: `sc_core_open`, export, unwind | `core/core_init.sasm` | W0.4, W0.6, W0.7, W0.9 | 0.4 | Test nạp thư viện động và gọi qua bảng hàm; debugger đi được stack qua hàm asm |
+| W0.11 ✅ | CI | `.github/workflows/` | W0.10 | 0.2 | Năm target chạy test thật, `macos-arm64` assemble được. Có test nạp thư viện động |
 | W0.12 | Cổng quyết định `sasm` | `docs/reports/m0-gate.md` | W0.8, W0.10 | 0.1 | Có số đo và kết luận, theo mục dưới |
 
 ✅ xong · 🔶 xong một phần. W0.4 đạt cả ba mức x64 trên máy Intel; còn thiếu số đo trên AMD và ARM thật, chi tiết ở [reports/m0-kernels.md](reports/m0-kernels.md).

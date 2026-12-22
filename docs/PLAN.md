@@ -146,7 +146,7 @@ Semfice dùng **Apache-2.0**. LibreOffice core chủ yếu là **MPL-2.0**, nên
 
 ## 9. Bước tiếp theo
 
-Tiến độ từng gói việc ở [WORKPLAN.md](WORKPLAN.md). Gói kế tiếp là W0.9, sinh header và bảng hàm từ đặc tả API.
+Tiến độ từng gói việc ở [WORKPLAN.md](WORKPLAN.md). Gói kế tiếp là W0.12, đo `sasm` so với bản viết tay để quyết định phạm vi của tầng L.
 
 ## 10. Quyết định của chủ dự án (2026-12-22)
 

@@ -30,12 +30,29 @@ static volatile int g_found, g_step, g_steps, g_lost;
 static volatile uintptr_t g_lost_at;
 
 #if defined(_WIN32)
-static void walk(void) {
-    void *pc[64];
-    int n = RtlCaptureStackBackTrace(0, 64, pc, 0);
+/* Đi theo bảng unwind như debugger. RtlCaptureStackBackTrace không dùng được: trên
+   ARM64 nó theo chuỗi x29, mà clang không giữ x29 trong mọi hàm C. */
+#if defined(__aarch64__)
+#define PC Pc
+#else
+#define PC Rip
+#endif
+static void walk_from(CONTEXT c) {
     g_found = 0;
-    for (int i = 0; i < n; i++) g_found |= pc[i] == g_want;
+    for (int i = 0; i < 64 && c.PC && !g_found; i++) {
+        ULONG_PTR base, est;
+        void *data;
+        PRUNTIME_FUNCTION f = RtlLookupFunctionEntry(c.PC, &base, 0);
+        if (f) RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.PC, f, &c, &data, &est, 0);
+#if defined(__aarch64__)
+        else c.Pc = c.Lr;
+#else
+        else { c.Rip = *(DWORD64 *)c.Rsp; c.Rsp += 8; }
+#endif
+        g_found = (void *)c.PC == g_want;
+    }
 }
+static void walk(void) { CONTEXT c; RtlCaptureContext(&c); walk_from(c); }
 #else
 static _Unwind_Reason_Code frame(struct _Unwind_Context *c, void *arg) {
     (void)arg;
@@ -56,16 +73,7 @@ static void stepped(uintptr_t pc) {
 static LONG CALLBACK on_step(EXCEPTION_POINTERS *e) {
     if (e->ExceptionRecord->ExceptionCode != EXCEPTION_SINGLE_STEP) return EXCEPTION_CONTINUE_SEARCH;
     if (g_step) {
-        CONTEXT c = *e->ContextRecord;
-        g_found = 0;
-        for (int i = 0; i < 64 && c.Rip && !g_found; i++) {
-            DWORD64 base, est;
-            void *data;
-            RUNTIME_FUNCTION *f = RtlLookupFunctionEntry(c.Rip, &base, 0);
-            if (f) RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.Rip, f, &c, &data, &est, 0);
-            else { c.Rip = *(DWORD64 *)c.Rsp; c.Rsp += 8; }
-            g_found = (void *)c.Rip == g_want;
-        }
+        walk_from(*e->ContextRecord);
         stepped(e->ContextRecord->Rip);
         e->ContextRecord->EFlags |= 0x100;
     }
