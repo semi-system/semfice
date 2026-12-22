@@ -11,7 +11,7 @@ Chỉ hai milestone đầu được chia tới từng gói việc. Các mileston
 | W0.1 ✅ | Khung repo, `build.sh` | `build.sh` | — | 0.3 | Một lệnh build và test được trên cả 3 OS và WSL |
 | W0.2 ✅ | Macro kernel cho 4 biến thể ABI | `include/asm/kernel_x64.inc.S`, `kernel_a64.inc.S` | W0.1 | 0.3 | Hàm mẫu có frame và unwind assemble được cho cả 6 target |
 | W0.3 ✅ | Harness test và benchmark | `tests/harness/`, `tests/bench/` | W0.1 | 0.5 | Bắt được ba lỗi cố ý: làm hỏng thanh ghi phải bảo toàn, đọc quá buffer 1 byte, lệch stack |
-| W0.4 🔶 | Nhận diện CPU, dispatch, kernel K01 và K02 | `core/rt/rt_cpu_x64.S`, `rt_u16_index_*.S`, `core/formula/fx_sum_*.S` | W0.2, W0.3 | 0.6 | Đạt PERFORMANCE.md §1 trên x64 ở cả ba mức; NEON khớp bit với x64 qua QEMU |
+| W0.4 ✅ | Nhận diện CPU, dispatch, kernel K01 và K02 | `core/rt/rt_cpu_x64.S`, `rt_u16_index_*.S`, `core/formula/fx_sum_*.S` | W0.2, W0.3 | 0.6 | Đạt PERFORMANCE.md §1 trên x64 ở cả ba mức; NEON khớp bit với x64 qua QEMU |
 | W0.5 ✅ | `sasmc`: parser, kiểm tra thanh ghi, thông báo lỗi | `tools/sasmc/` | W0.1 | 1.0 | Báo đúng dòng cho mọi lỗi ở ABI.md §2.6 |
 | W0.6 ✅ | `sasmc`: sinh code x64 cho Win64 và SysV | `tools/sasmc/x64.py` | W0.2, W0.5 | 0.8 | Bộ test lệnh qua trên Windows và Linux |
 | W0.7 ✅ | `sasmc`: sinh code ARM64 cho Windows, Linux, macOS | `tools/sasmc/a64.py` | W0.2, W0.5 | 0.8 | Bộ test lệnh qua dưới QEMU; ba biến thể assemble được |
@@ -19,9 +19,9 @@ Chỉ hai milestone đầu được chia tới từng gói việc. Các mileston
 | W0.9 ✅ | `gen_api.py` và spec đầu tiên | `tools/gen_api.py`, `api/core.api` | W0.1 | 0.5 | Sinh đủ đầu ra ở ABI.md §5; `abi_asserts.c` qua |
 | W0.10 ✅ | Thư viện `semcore` đầu tiên: `sc_core_open`, export, unwind | `core/core_init.sasm` | W0.4, W0.6, W0.7, W0.9 | 0.4 | Test nạp thư viện động và gọi qua bảng hàm; debugger đi được stack qua hàm asm |
 | W0.11 ✅ | CI | `.github/workflows/` | W0.10 | 0.2 | Năm target chạy test thật, `macos-arm64` assemble được. Có test nạp thư viện động |
-| W0.12 | Cổng quyết định `sasm` | `docs/reports/m0-gate.md` | W0.8, W0.10 | 0.1 | Có số đo và kết luận, theo mục dưới |
+| W0.12 ✅ | Cổng quyết định `sasm` | `docs/reports/m0-gate.md` | W0.8, W0.10 | 0.1 | Có số đo và kết luận, theo mục dưới |
 
-✅ xong · 🔶 xong một phần. W0.4 đạt cả ba mức x64 trên máy Intel; còn thiếu số đo trên AMD và ARM thật, chi tiết ở [reports/m0-kernels.md](reports/m0-kernels.md).
+✅ xong · 🔶 xong một phần. Số đo kernel ở [reports/m0-kernels.md](reports/m0-kernels.md); còn thiếu Apple Silicon.
 
 **Thứ tự làm**: W0.1 → W0.2 + W0.3 → W0.4 → W0.5 → W0.6 + W0.7 → W0.8 + W0.9 → W0.10 → W0.11 + W0.12. W0.4 đi trước trình dịch để sớm chứng minh hướng hiệu năng bằng số đo thật.
 
@@ -31,6 +31,8 @@ Chỉ hai milestone đầu được chia tới từng gói việc. Các mileston
 - Trên 1.6 lần: thu hẹp tầng L về UI và filter, viết tay phần còn lại và tính lại ước lượng.
 
 Cả ba nhánh đều giữ core là asm.
+
+**Kết quả**: nhánh thứ nhất, giữ `sasm`. Tỉ lệ cao nhất là 1.23, số đo ở [reports/m0-gate.md](reports/m0-gate.md).
 
 ## M1 — `pal` + `rt` (8 pm)
 

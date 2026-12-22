@@ -2,7 +2,7 @@
 
 Bộ office có core viết bằng assembly, tối ưu tới giới hạn phần cứng cho x86-64 và ARM64 trên Windows, Linux và macOS.
 
-**Trạng thái: mới bắt đầu (M0).** Hiện có khung build, harness test, hai kernel asm đầu tiên và `sasmc`, trình dịch asm khả chuyển cho x86-64 và ARM64. Chưa có ứng dụng nào dùng được.
+**Trạng thái: xong nền móng (M0), đang làm runtime (M1).** Hiện có `sasmc` (trình dịch asm khả chuyển cho x86-64 và ARM64), bộ sinh API, thư viện `semcore` với hai kernel đầu tiên và bộ test chạy trên 5 target. Chưa có ứng dụng nào dùng được.
 
 ## Build và test
 

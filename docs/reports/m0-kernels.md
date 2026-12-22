@@ -53,7 +53,20 @@ Băng thông L2 đo bằng vòng lặp chỉ đọc, không xử lý: 30.8 byte/
 - **AVX-512 không phải lúc nào cũng nhanh hơn.** Với K02 dưới 2 KB, bản AVX2 nhanh hơn, nên v4 chuyển sang v3. Trên CPU có hai cổng 512-bit (Xeon, Zen 5) ngưỡng này có thể khác.
 - Cách gộp làn đã đổi từ tuần tự sang dạng cây và bỏ việc chép phần dư qua bộ nhớ. Mảng 16 B nhanh lên từ 0.57 lên 3.6 GB/s.
 
+## Trên máy khác
+
+Đo trên máy CI của GitHub, dữ liệu 16 KB / 256 KB, đơn vị byte/chu kỳ. Máy dùng chung nên chỉ để tham khảo.
+
+| CPU | K01 | K02 |
+|---|---|---|
+| AMD EPYC 9V74 (Zen 4), Linux | v2 20.9 / 21.1 · v3 **59.0** / 31.6 · v4 50.4 / 31.6 | v2 4.5 / 4.5 · v3 8.9 / 9.0 · v4 8.9 / 9.1 |
+| AMD EPYC 9V74 (Zen 4), Windows | v2 21.2 / 21.2 · v3 58.1 / 30.8 | v2 4.5 / 4.6 · v3 9.0 / 9.1 |
+| ARM64 (không rõ tên), Linux và Windows | NEON 14.0 / 13.9 | NEON 4.0 / 4.0 |
+
+- Trên Zen 4, K01 bản AVX2 nhanh hơn bản AVX-512 17% ở L1 và ngang nhau ở L2. Khi có `pal` nhận diện CPU (W1.1), cho K01 dùng v3 trên Zen 4.
+- Không ca nào chậm hơn C. Trên ARM64, K02 ngang C và K01 nhanh hơn 7 lần.
+
 ## Còn thiếu
 
-- Số đo trên AMD, Apple và ARM thật. QEMU và CI chỉ xác nhận kết quả đúng.
-- Đo trực tiếp trên Windows, không qua WSL.
+- Số đo trên Apple Silicon.
+- Giới hạn lý thuyết cho ARM64: cần biết tên CPU để tính.

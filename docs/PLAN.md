@@ -146,7 +146,7 @@ Semfice dùng **Apache-2.0**. LibreOffice core chủ yếu là **MPL-2.0**, nên
 
 ## 9. Bước tiếp theo
 
-Tiến độ từng gói việc ở [WORKPLAN.md](WORKPLAN.md). Gói kế tiếp là W0.12, đo `sasm` so với bản viết tay để quyết định phạm vi của tầng L.
+Tiến độ từng gói việc ở [WORKPLAN.md](WORKPLAN.md). M0 đã xong; gói kế tiếp là W1.1, phần bộ nhớ và CPU của `pal`.
 
 ## 10. Quyết định của chủ dự án (2026-12-22)
 

@@ -110,6 +110,8 @@ Hậu tố `.32` làm phép tính 32 bit và xoá nửa cao của đích. Toán 
 
 Cách test: `tests/sasm/gen.py` sinh chương trình ngẫu nhiên, `interp.py` (trình thông dịch độc lập) tính kết quả đúng, rồi mã máy của từng target phải cho cùng kết quả. `mutate.py` làm hỏng `sasmc` từng chỗ để kiểm tra bộ test có phát hiện không.
 
+Vòng lặp trong cùng được căn 32 byte, trừ Windows ARM64 vì clang không cho căn giữa hàm có unwind info.
+
 Chưa có: tự chèn landing pad (`endbr64`, `bti c`), thông tin dòng cho debugger.
 
 ## 3. Unwind info
