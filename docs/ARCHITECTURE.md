@@ -44,7 +44,7 @@ Semfice/
 │  └─ text.api, formula.api, odf.api, doc.api
 ├─ include/
 │  ├─ asm/                 # viết tay
-│  │  ├─ kernel_x64.inc.S  #   macro kernel x86-64 (KPROC/KEND)
+│  │  ├─ kernel_x64.inc.S  #   macro kernel x86-64 (KFUNC/ENDFUNC)
 │  │  ├─ kernel_a64.inc.S  #   macro kernel AArch64
 │  │  ├─ assert.sinc       #   ASSERT, TRACE (chỉ bản debug)
 │  │  └─ obj.sinc          #   header đối tượng, vtable, query

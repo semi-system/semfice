@@ -2,11 +2,11 @@
 
 Bộ office có core viết bằng assembly, tối ưu tới giới hạn phần cứng cho x86-64 và ARM64 trên Windows, Linux và macOS.
 
-**Trạng thái: mới bắt đầu (M0).** Hiện có khung build, harness test và hai kernel asm đầu tiên. Chưa có ứng dụng nào dùng được.
+**Trạng thái: mới bắt đầu (M0).** Hiện có khung build, harness test, hai kernel asm đầu tiên và `sasmc`, trình dịch asm khả chuyển cho x86-64 và ARM64. Chưa có ứng dụng nào dùng được.
 
 ## Build và test
 
-Cần `bash` và `clang`:
+Cần `bash`, `clang` và Python 3 (chỉ dùng lúc build):
 
 ```sh
 ./build.sh                      # build và test cho máy đang chạy

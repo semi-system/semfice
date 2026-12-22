@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Unit | Harness C (`tests/harness`), link với object asm hoặc thư viện `semcore` | Mọi hàm public | Mỗi commit |
 | ABI | `abi_asserts.c` sinh tự động (offset/size struct C ↔ asm) | Mọi struct public, 6 target | Mỗi commit |
-| `sasmc` | Mỗi lệnh × giá trị biên, so kết quả giữa x64 và arm64 | Trình dịch | Mỗi commit |
+| `sasmc` | Chương trình ngẫu nhiên với giá trị biên, so mã máy của từng target với trình thông dịch tham chiếu | Trình dịch | Mỗi commit |
 | Kernel | Bản viết tay so với bản `sasm`, mọi mức ISA, mọi độ dài 0–256 và độ lệch căn | Kernel SIMD | Mỗi commit |
 | So chéo target | So kết quả công thức, vị trí ngắt dòng, ảnh render giữa 6 target | `formula`, `text`, `gfx` | Nightly |
 | Property/model-based | C: mô hình tham chiếu đơn giản (vd. chuỗi C thuần cho piece table) + chuỗi thao tác ngẫu nhiên, so sánh trạng thái | `rt/cont`, `text`, `model/undo`, calc storage | Mỗi commit (10⁴ bước), nightly (10⁷) |
@@ -75,7 +75,7 @@ Bảng dưới là đích đến; hiện mới có `test` và `assemble`.
 |---|---|
 | `build` | `build.sh` cho mọi target × Debug, Release |
 | `gen-check` | chạy lại `gen_api.py`, `gen_unicode.py`… → `git diff --exit-code` (file sinh phải được commit đồng bộ) |
-| `lint` | `sasmc --check`, `check_deps.py`, `check_unwind.py` |
+| `lint` | `check_deps.py`, `check_unwind.py` |
 | `test` | unit + ABI + golden (Debug với debug allocator) |
 | `abi-check` | so với tag release gần nhất |
 | `fuzz-short` | mỗi target 10 phút |

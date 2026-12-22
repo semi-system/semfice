@@ -1,0 +1,148 @@
+;; Phần sasm mà chương trình ngẫu nhiên không chạm tới: dữ liệu, tail, gọi qua
+;; con trỏ, đệ quy, callf/fret, atomic trong vòng lặp nhiều luồng.
+extern sasm_helper
+const N = 4
+const SHIFT = N * 2 + (1 << 3)
+
+pub leaf fx_const args=0
+    ret SHIFT
+end
+
+pub leaf fx_index args=3
+    mov t0, 0
+.loop:
+    br.geu t0, a1, .none
+    ld.u16 t1, [a0 + t0*2]
+    br.eq t1, a2, .found
+    add t0, t0, 1
+    jmp .loop
+.none:
+    ret -1
+.found:
+    ret t0
+end
+
+rodata table
+    u8 1, 2, 0xFF
+    u16 -2
+    u64 0x123456789ABCDEF0
+    f64 -1.5
+end
+pub str_literal fx_hello, "Xin chào; 𝄞"
+rodata fntab
+    ptr fx_fib, table
+end
+data counter
+    u64 41
+end
+bss scratch, 64
+
+;; địa chỉ bảng dữ liệu
+pub leaf fx_table args=0
+    lea t0, table
+    ret t0
+end
+
+pub leaf fx_counter args=0
+    lea t0, counter
+    lea t1, scratch
+    ld.64 a0, [t0]
+    ld.64 a1, [t1 + 56]
+    add a0, a0, a1
+    add a0, a0, 1
+    st.64 [t0], a0
+    ret a0
+end
+
+pub func fx_fib args=1 saves=s0,s1,s2
+    mov s0, a0
+    br.ltu s0, 2, .small
+    lea s2, fntab
+    sub a0, s0, 1
+    call s1, [s2], a0
+    sub t0, s0, 2
+    ld.64 t1, [s2]
+    call t0, t1, t0
+    add s1, s1, t0
+    ret s1
+.small:
+    ret s0
+end
+
+;; hoán vị vòng các tham số rồi nhảy thẳng sang hàm C
+pub func fx_tail args=4 saves=s0
+    local big, 512
+    mov s0, a0
+    st.64 [big + 504], s0
+    ld.64 t0, [big + 504]
+    tail sasm_helper, a1, a2, a3, t0
+end
+
+;; tail qua con trỏ khi có frame
+pub func fx_tail_ptr args=4 saves=s0
+    mov s0, a3
+    tail s0, a2, a1, a0, 9
+end
+
+pub leaf fx_half args=1
+    fld v3, [a0]
+    lea t0, half
+    fld v0, [t0]
+    fmul v2, v3, v0
+    fret v2
+end
+rodata half
+    f64 0.5
+end
+pub func fx_quarter args=1
+    local x, 8
+    callf v4, fx_half, a0
+    fst [x], v4
+    lea a0, [x]
+    callf v0, fx_half, a0
+    fret v0
+end
+
+;; a0 = bộ đếm, a1 = số vòng
+pub leaf fx_atomic_add args=2
+.loop:
+    br.eq a1, 0, .done
+    atomic.add.64.relaxed t0, [a0], 1
+    sub a1, a1, 1
+    jmp .loop
+.done:
+    ret
+end
+
+;; khoá quay: a0 = khoá u32, a1 = dữ liệu thường u64, a2 = số vòng
+pub leaf fx_spin args=3
+.loop:
+    br.eq a2, 0, .done
+.try:
+    atomic.cas.32.acquire t0, [a0], 0, 1
+    br.ne.32 t0, 0, .try
+    ld.64 t1, [a1]
+    add t1, t1, 1
+    st.64 [a1], t1
+    atomic.st.32.release [a0], 0
+    sub a2, a2, 1
+    jmp .loop
+.done:
+    ret
+end
+
+;; hai hằng, có 0: nạp hằng không được phá cờ của phép so sánh
+pub leaf fx_sel args=2
+    sel.ltu t0, a0, a1, 7, 0
+    sel.eq t1, a0, a1, 0, 16
+    add t0, t0, t1
+    ret t0
+end
+
+;; offset lớn, lẻ: vượt tầm ldur và không chia hết cho cỡ truy cập
+pub leaf fx_far args=1
+    ld.64 t0, [a0 + 301]
+    st.32 [a0 + 4099], t0
+    ld.u16 t1, [a0 + 4099]
+    ret t1
+end

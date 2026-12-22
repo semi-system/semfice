@@ -33,7 +33,7 @@ Không viết tay hai lần toàn bộ vì phần logic không nằm trên đư�
 | Kích thước trang | 4 KB | 4, 16 hoặc 64 KB | Hỏi OS lúc chạy, không hard-code 4096 |
 | Cache line | 64 B | 64 hoặc 128 B | Căn 128 B cho dữ liệu tránh false sharing |
 | Chia nguyên cho 0 | Gây trap | Trả về 0 | Kiểm tra trước khi chia |
-| Double → int khi tràn | Giá trị "indefinite" | Bão hoà | `cvt` của `sasm` định nghĩa là bão hoà |
+| Double → int khi tràn | Giá trị "indefinite" | Bão hoà | `f2i` của `sasm` định nghĩa là bão hoà |
 | FMA | Tuỳ CPU | Luôn có | Không tự gộp; chỉ dùng khi ghi rõ |
 | CAS 128-bit | `cmpxchg16b` | `casp` hoặc LL/SC | Tránh; dùng index 32-bit + tag 32-bit trong CAS 64-bit |
 
@@ -72,4 +72,4 @@ Xem [PERFORMANCE.md](PERFORMANCE.md).
 - Cross-compile được Linux và Windows từ một máy khi có sysroot/SDK. Bản macOS build trên máy Mac để ký.
 - Tên thư viện: `semcore.dll`, `libsemcore.so.1`, `libsemcore.1.dylib`.
 - macOS có thể ghép hai kiến trúc thành universal binary bằng `lipo`.
-- Bật CFI phần cứng khi OS hỗ trợ: CET/IBT (`endbr64`), BTI/PAC trên ARM. `sasm` tự chèn landing pad.
+- Bật CFI phần cứng khi OS hỗ trợ: CET/IBT (`endbr64`), BTI/PAC trên ARM. `sasm` sẽ tự chèn landing pad (chưa làm).

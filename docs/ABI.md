@@ -36,8 +36,8 @@ Mỗi lệnh dịch ra một số ít lệnh máy cố định. Không có cấp
 | `a0–a3` | `rcx rdx r8 r9` | `rdi rsi rdx rcx` | `x0–x3` | Mất |
 | `t0 t1` | `rax r10` | `rax r10` | `x9 x10` | Mất |
 | `s0–s5` | `rbx rbp r12–r15` | `rbx rbp r12–r15` | `x19–x24` | Giữ |
-| `v0–v5` | `xmm0–5` | `xmm0–5` | `v0–v5` | Mất |
-| Dành cho công cụ | `r11` | `r11` | `x16 x17` | — |
+| `v0–v4` | `xmm0–4` | `xmm0–4` | `v0–v4` | Mất |
+| Dành cho công cụ | `r11 xmm5` | `r11 xmm5` | `x11–x17`, `v16` trở lên | — |
 
 Có 12 thanh ghi nguyên vì x86-64 là giới hạn. Kernel arm64 viết tay dùng được toàn bộ thanh ghi volatile của máy.
 
@@ -46,7 +46,7 @@ Có 12 thanh ghi nguyên vì x86-64 là giới hạn. Kernel arm64 viết tay d�
 ```
 ;; Tìm code unit trong buffer UTF-16; trả index hoặc -1
 ;; in: a0 = data, a1 = len, a2 = unit
-leaf sc_rt_u16_index
+pub leaf sc_rt_u16_index args=3
     mov     t0, 0
 .loop:
     br.geu  t0, a1, .none
@@ -61,20 +61,56 @@ leaf sc_rt_u16_index
 end
 ```
 
-### 2.3 Ngữ nghĩa cố định
+### 2.3 Khai báo
 
-- Lệnh ba toán hạng; không có cờ ẩn, so sánh và nhảy gộp trong `br.<đk>`.
-- Địa chỉ: `[base + disp]` hoặc `[base + index*1/2/4/8]`.
-- Load ghi rõ kích thước và cách mở rộng: `ld.u16`, `ld.s32`, `ld.64`.
-- Atomic luôn ghi thứ tự: `atomic.add.acqrel t0, [a0], 1`.
-- `call` nhận đích kết quả: `call t0, sc_mem_alloc, a0`. Nhờ vậy khác biệt `rax`/`x0` không lộ ra.
-- `cvt` double → int bão hoà, NaN thành 0; `div` yêu cầu mẫu khác 0, debug có assert.
-- `func … saves=s0,s1 locals=32` sinh prologue, epilogue và unwind info.
-- Khối `%if arch(...)` chỉ được dùng trong `pal` và file kernel.
+| Cú pháp | Ý nghĩa |
+|---|---|
+| `[pub] leaf tên args=N … end` | Hàm không gọi hàm khác, không có frame |
+| `[pub] func tên args=N saves=s0,s1 … end` | Có frame và unwind info; tự lưu, tự trả các `s*` đã khai |
+| `local tên, cỡ` | Biến trên stack, căn 16 byte, viết ở đầu `func`; tổng tối đa 3072 byte |
+| `const TÊN = biểu_thức` | Hằng lúc dịch: `+ - * // << >> & \| ^ ~` và ngoặc |
+| `include "file"` | Chỉ nhận file chứa `const` và `extern` |
+| `extern tên` | Symbol định nghĩa ở file khác |
+| `[pub] rodata tên … end`, `data` | Dữ liệu gồm `u8 u16 u32 u64 f64 ptr`, xếp liền nhau, không tự chèn padding |
+| `[pub] bss tên, cỡ` | Vùng nhớ ban đầu bằng 0 |
+| `[pub] str_literal tên, "chữ"` | `sc_str` tĩnh (UTF-16) |
+| `%if arch(x64)`, `%if os(win)`, `%else`, `%endif` | Chỉ dùng được trong `core/pal` |
 
-### 2.4 Kiểm tra của công cụ
+`args=N` là số tham số nguyên (0–4) có sẵn trong `a0…` khi vào hàm. Không có `pub` thì symbol chỉ thấy trong file.
 
-`sasmc` báo lỗi khi: đọc thanh ghi chưa gán, dùng `a*`/`t*` sau `call` mà chưa gán lại, ghi `s*` không khai trong `saves`, hoặc có đường ra không qua `ret`. Bộ test của `sasmc` chạy từng lệnh với giá trị biên trên cả hai kiến trúc và so kết quả.
+### 2.4 Lệnh
+
+Hậu tố `.32` làm phép tính 32 bit và xoá nửa cao của đích. Toán hạng cuối của lệnh số nguyên có thể là hằng.
+
+| Nhóm | Lệnh |
+|---|---|
+| Số nguyên | `mov add sub and or xor mul shl shr sar ror neg not clz ctz popcnt bswap`, `sext.N zext.N` (8, 16, 32), `div.u div.s rem.u rem.s`, `mulhi.u mulhi.s` |
+| Bộ nhớ | `ld.{u8,u16,u32,s8,s16,s32,64}`, `st.{8,16,32,64}`, `lea` |
+| Điều khiển | `br.CC a, b, .nhãn`, `jmp`, `set.CC d, a, b`, `sel.CC d, a, b, x, y` (đúng thì `x`, sai thì `y`) |
+| Gọi hàm | `call đích, hàm, …`, `callf đích_v, hàm, …`, `tail hàm, …`, `ret [x]`, `fret v` |
+| Atomic | `atomic.{add,xchg,cas,ld,st}.{32,64}.{relaxed,acquire,release,acqrel,seqcst}`, `fence` |
+| Số thực (double) | `fld fst fmov fadd fsub fmul fdiv fsqrt fbr.CC i2f f2i fbits bitsf` |
+
+`CC` là `eq ne ltu leu gtu geu lt le gt ge`; `fbr` dùng `eq ne lt le gt ge un ord`.
+
+### 2.5 Ngữ nghĩa cố định
+
+- Lệnh ba toán hạng; không có cờ ẩn, so sánh gộp luôn trong `br`, `set`, `sel`.
+- Địa chỉ: `[base + index*1/2/4/8 + disp]`; `base` là thanh ghi hoặc biến `local`.
+- `clz`, `ctz` của 0 bằng độ rộng phép tính. Số bit dịch trong thanh ghi lấy theo modulo độ rộng.
+- `div`, `rem` có dấu làm tròn về 0; `INT_MIN / -1` bằng `INT_MIN`, dư 0. Chia cho 0 **không xác định**, người gọi phải tự chặn.
+- `f2i` bão hoà, NaN thành 0. So sánh số thực với NaN đều sai, trừ `ne` và `un`.
+- Đích của `call` là thanh ghi hoặc `_` (bỏ kết quả); hàm được gọi là tên, thanh ghi hoặc `[địa chỉ]` (vtable). Nhờ vậy khác biệt `rax`/`x0` không lộ ra.
+- `call` chỉ truyền tham số nguyên. Hàm nhận tham số thực thì truyền con trỏ; `callf` nhận kết quả thực.
+- `atomic.add/xchg/cas` trả giá trị cũ.
+
+### 2.6 Kiểm tra của công cụ
+
+`sasmc` báo lỗi kèm số dòng khi: đọc thanh ghi chưa gán, dùng `a*`/`t*`/`v*` sau `call` mà chưa gán lại, ghi `s*` không khai trong `saves`, `leaf` gọi hàm, có đường ra không qua `ret`, hoặc truy cập ngoài biến `local` với offset hằng.
+
+Cách test: `tests/sasm/gen.py` sinh chương trình ngẫu nhiên, `interp.py` (trình thông dịch độc lập) tính kết quả đúng, rồi mã máy của từng target phải cho cùng kết quả. `mutate.py` làm hỏng `sasmc` từng chỗ để kiểm tra bộ test có phát hiện không.
+
+Chưa có: tự chèn landing pad (`endbr64`, `bti c`), thông tin dòng cho debugger.
 
 ## 3. Unwind info
 
@@ -84,7 +120,7 @@ end
 | Linux | DWARF `.eh_frame` | `.cfi_*` |
 | macOS | Compact unwind, DWARF dự phòng | `.cfi_*` |
 
-Mọi hàm không phải leaf phải có unwind info. `tools/check_unwind.py` dùng `llvm-readobj` để kiểm tra trên từng target. Kernel viết tay dùng macro `KPROC/KEND` cho cùng mục đích. Giữ frame pointer trong mọi hàm không phải leaf trên arm64, theo yêu cầu của Apple.
+Mọi hàm không phải leaf phải có unwind info. `tools/check_unwind.py` dùng `llvm-readobj` để kiểm tra trên từng target. Kernel viết tay dùng macro `KFUNC/FRAME/ENDFUNC` cho cùng mục đích. Giữ frame pointer trong mọi hàm không phải leaf trên arm64, theo yêu cầu của Apple.
 
 ## 4. Đặt tên
 

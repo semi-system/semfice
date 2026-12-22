@@ -54,19 +54,43 @@ if [ "$TARGET" != "$HOST" ] && [ "$ACTION" != asm ]; then
     esac
 fi
 
+case "$TARGET" in win-*) ;; *) LIBS=(-pthread) ;; esac
 mkdir -p "$OUT"
 case "$TARGET" in *-x64) ISA=x64 ;; *) ISA=a64 ;; esac
 CFLAGS=(-O3 -std=gnu11 -Wall -Wextra -ffp-contract=off)
 # Core luôn do clang assemble. Kernel tự chọn ISA lúc chạy nên bật mọi lệnh ở đây.
 ASFLAGS=(-Iinclude/asm -Werror)
+# Python chỉ dùng lúc build (sasmc)
+PY=${PYTHON:-$(command -v python3 || command -v python || true)}
+export PYTHONPATH=tools PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
 
 assemble() { # thêm object của nguồn $1 vào OBJS; lỗi thì dừng cả script
     local o; o=$OUT/$(basename "$1" .S).o
     "$CLANG" "--target=$TRIPLE" "${ASFLAGS[@]}" -c "$1" -o "$o"
     OBJS+=("$o")
 }
+sasm() { # dịch $1 (.sasm) rồi assemble
+    [ -n "$PY" ] || { echo "Can Python 3 de dich .sasm" >&2; exit 2; }
+    local s; s=$OUT/$(basename "$1" .sasm).gen.S
+    "$PY" -m sasmc --target "$TARGET" -I include/asm "$1" -o "$s"
+    assemble "$s"
+}
+shopt -s nullglob
 OBJS=()
 for f in core/*/*_"$ISA".S; do assemble "$f"; done
+for f in core/*/*.sasm; do sasm "$f"; done
+# Các file test sasm cũng được dịch thử cho cả 6 target
+if [ "$ACTION" != bench ]; then
+    CORE=("${OBJS[@]}")
+    OBJS=()
+    [ -n "$PY" ] || { echo "Can Python 3" >&2; exit 2; }
+    "$PY" tests/sasm/test_errors.py
+    "$PY" tests/sasm/gen.py "$OUT" "${SASM_PROGRAMS:-400}" "${SASM_SEED:-1}"
+    sasm "$OUT/random.sasm"
+    sasm tests/sasm/fixed.sasm
+    SASM_OBJS=("${OBJS[@]}")
+    OBJS=("${CORE[@]}")
+fi
 if [ "$ACTION" = asm ]; then echo "$TARGET: ${#OBJS[@]} object asm"; exit 0; fi
 
 assemble "tests/harness/call_checked_$ISA.S"
@@ -78,7 +102,7 @@ if [ "$ISA" = x64 ]; then
 else
     ref base -march=armv8-a
 fi
-link() { "${CC[@]}" "${CFLAGS[@]}" "$1" tests/harness/harness.c "${OBJS[@]}" -o "$2" "${LIBS[@]+"${LIBS[@]}"}"; }
+link() { "${CC[@]}" "${CFLAGS[@]}" -I"$OUT" "$1" tests/harness/harness.c "${OBJS[@]}" -o "$2" "${LIBS[@]+"${LIBS[@]}"}"; }
 
 case "$ACTION" in
     test)
@@ -105,7 +129,11 @@ case "$ACTION" in
             "${RUN[@]+"${RUN[@]}"}" "$T" --min-isa "$MIN_ISA"
         else
             "${RUN[@]+"${RUN[@]}"}" "$T"
-        fi ;;
+        fi
+        T=$OUT/test_sasm$EXE
+        OBJS+=("${SASM_OBJS[@]}")
+        link tests/sasm/test_sasm.c "$T"
+        "${RUN[@]+"${RUN[@]}"}" "$T" ;;
     bench)
         link tests/bench/bench_core.c "$OUT/bench_core$EXE"
         "${RUN[@]+"${RUN[@]}"}" "$OUT/bench_core$EXE" ;;
