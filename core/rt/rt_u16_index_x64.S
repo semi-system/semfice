@@ -114,7 +114,38 @@ KFUNC _sc_u16_index_v3
     jb L(v3_loop16)
     lea r10, [A0 + A1*2 - 128]          // địa chỉ cuối đọc được 64 unit
     mov rax, A0                         // dùng con trỏ: địa chỉ có index bị tách
-    .p2align 6                          // thành 2 micro-op, chậm hơn ~25%
+                                        // thành 2 micro-op, chậm hơn ~25%
+    cmp A1, 256
+    jb L(v3_loop64)
+    lea r9, [A0 + A1*2 - 256]
+    .p2align 6
+// Vòng chính 128 unit: gộp 8 phép so vào một lần kiểm tra để bớt lệnh vô hướng
+// tranh cổng p0/p1. Trúng thì để vòng 64 unit bên dưới định vị.
+L(v3_loop128):
+    vpcmpeqw ymm1, ymm0, [rax]
+    vpcmpeqw ymm2, ymm0, [rax + 32]
+    vpcmpeqw ymm3, ymm0, [rax + 64]
+    vpcmpeqw ymm4, ymm0, [rax + 96]
+    vpor ymm1, ymm1, ymm2
+    vpor ymm3, ymm3, ymm4
+    vpcmpeqw ymm2, ymm0, [rax + 128]
+    vpcmpeqw ymm4, ymm0, [rax + 160]
+    vpor ymm1, ymm1, ymm3
+    vpor ymm2, ymm2, ymm4
+    vpcmpeqw ymm3, ymm0, [rax + 192]
+    vpcmpeqw ymm5, ymm0, [rax + 224]
+    vpor ymm1, ymm1, ymm2
+    vpor ymm3, ymm3, ymm5
+    vpor ymm1, ymm1, ymm3
+    vpmovmskb r11d, ymm1
+    test r11d, r11d
+    jnz L(v3_loop64)
+    add rax, 256
+    cmp rax, r9
+    jbe L(v3_loop128)
+    cmp rax, r10
+    ja L(v3_after64)
+    .p2align 5
 L(v3_loop64):
     vpcmpeqw ymm1, ymm0, [rax]
     vpcmpeqw ymm2, ymm0, [rax + 32]
@@ -129,6 +160,8 @@ L(v3_loop64):
     sub rax, -128
     cmp rax, r10
     jbe L(v3_loop64)
+L(v3_after64):
+    lea r9, [A1 - 16]
     sub rax, A0
     shr rax, 1
 L(v3_loop16):

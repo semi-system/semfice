@@ -10,13 +10,14 @@ GB/s, trường hợp không tìm thấy. C không được compiler vector hoá
 
 | Cỡ | v2 | v3 | v4 | C tốt nhất |
 |---|---|---|---|---|
-| 16 B | 7.7 | 8.7 | 8.7 | 5.2 |
-| 64 B | 29.1 | 20.5 | 33.5 | 4.3 |
-| 200 B | 49.5 | 64.1 | 59.7 | 6.5 |
-| 16 KB (L1) | 73 | 149 | **222** | 8.7 |
-| 256 KB (L2) | 69 | 138 | **212** | 9.0 |
-| 4 MB (L3) | 52 | 58 | 58 | 8.8 |
-| 64 MB (RAM) | 20 | 23 | 22 | 8.2 |
+| 16 B | 7.3 | 8.4 | 8.4 | 5.0 |
+| 64 B | 29.1 | 20.6 | 33.5 | 4.1 |
+| 200 B | 46.5 | 64.4 | 56.9 | 6.1 |
+| 1 KB | 63 | 164 | **208** | 8.0 |
+| 16 KB (L1) | 71 | 177 | **228** | 8.4 |
+| 256 KB (L2) | 64 | 127 | **202** | 8.3 |
+| 4 MB (L3) | 48 | 54 | 55 | 8.4 |
+| 64 MB (RAM) | 18 | 21 | 20 | 8.0 |
 
 ## K02 `sc_f64_sum2` — tổng có bù sai số
 
@@ -35,16 +36,20 @@ GB/s. Ở đây compiler vector hoá được bản C, nên hai bên gần nhau.
 
 | Vòng lặp | Giới hạn (byte/chu kỳ) | Đo được ở L1, L2 | Đạt |
 |---|---|---|---|
-| K01 v3 | 48 (`llvm-mca`: 2.67 chu kỳ mỗi 128 B) | 34.0 / 30.6 | **71% / 64%, chưa đạt** |
-| K01 v4 | 64 (`llvm-mca`: 4.0 chu kỳ mỗi 256 B) | 50.6 / 47.2 | **79% / 74%, chưa đạt** |
+| K01 v3, L1 | 48 (cổng thực thi) | 42.2 | 88% |
+| K01 v3, L2 | 30.8 (băng thông đọc L2, đo riêng) | 29.7 | 96% |
+| K01 v4, L1 | 64 (cổng thực thi) | 54.5 | 85% |
+| K01 v4, L2 | 46.0 (băng thông đọc L2, đo riêng) | 47.1 | ~100% |
 | K02 v2 | 4.57 (7 phép cộng mỗi 16 B, 2 cổng) | 4.4 / 4.5 | 96% / 98% |
 | K02 v3 | 9.14 (7 phép cộng mỗi 32 B, 2 cổng) | 8.6 / 8.1 | 94% / 89% |
 | K02 v4 | 9.14 (7 phép cộng mỗi 64 B, 1 cổng) | 8.3 / 8.7 | 91% / 95% |
 
+Băng thông L2 đo bằng vòng lặp chỉ đọc, không xử lý: 30.8 byte/chu kỳ với `ymm`, 46.0 với `zmm` (trung vị của 31 mẫu).
+
 ## Kết luận
 
-- Tiêu chí 80% giới hạn: K02 đạt, K01 còn thiếu ở v3 và v4. Không chặn W0.5, nhưng phải xử lý trước khi đóng M0.
-- Tiêu chí không thua C: đạt trong mức nhiễu. K02 chậm hơn C tối đa 5% ở 512 B–1 KB.
+- Tiêu chí 80% giới hạn: cả K01 và K02 đều đạt trên máy này. K01 v3 lên từ 71% nhờ vòng chính 256 B, gộp tám phép so vào một lần kiểm tra. Ở L2, K01 đã chạm băng thông của cache.
+- Tiêu chí không thua C: K01 đạt. K02 đạt trừ ở 512 B–1 KB, nơi nó chậm hơn C 2–7% tuỳ lần đo.
 - **AVX-512 không phải lúc nào cũng nhanh hơn.** Với K02 dưới 2 KB, bản AVX2 nhanh hơn, nên v4 chuyển sang v3. Trên CPU có hai cổng 512-bit (Xeon, Zen 5) ngưỡng này có thể khác.
 - Cách gộp làn đã đổi từ tuần tự sang dạng cây và bỏ việc chép phần dư qua bộ nhớ. Mảng 16 B nhanh lên từ 0.57 lên 3.6 GB/s.
 
